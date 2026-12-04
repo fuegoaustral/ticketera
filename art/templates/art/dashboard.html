@@ -49,7 +49,7 @@
                         <p class="artwork-row-meta small text-muted mb-0"><span>{{ artwork.event.name }}</span> <span>Actualizada el {{ artwork.updated_at|date:'d/m/Y' }}</span></p>
                         <p class="artwork-row-hint mb-0">{{ artwork.stage_hint }}</p>
                         <div class="artwork-row-foot d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
-                            {% if artwork.estafa_contact %}<span class="small"><i class="fas fa-user-check me-1 text-success" aria-hidden="true"></i><span class="text-muted">Contacto de ESTAFA:</span> {{ artwork.estafa_contact.get_full_name|default:artwork.estafa_contact.email }}</span>{% else %}<span></span>{% endif %}
+                            {% if artwork.estafa_contact %}<span class="small"><i class="fas fa-user-check me-1 text-success" aria-hidden="true"></i><span class="text-muted">Contacto de ESTAFA:</span> {{ artwork.estafa_contact|person_name }}</span>{% else %}<span></span>{% endif %}
                             <span class="text-primary fw-semibold text-nowrap">Abrir <i class="fas fa-arrow-right ms-1" aria-hidden="true"></i></span>
                         </div>
                     </a>

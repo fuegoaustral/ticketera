@@ -1469,7 +1469,7 @@ def artwork_team_add(request, artwork_id):
         GrupoMiembro.objects.create(grupo=group, user=form.user)
         record_change(artwork, 'Equipo', request.user)
         transaction.on_commit(lambda: _send_team_member_added_email(artwork, form.user, request.user))
-    messages.success(request, f'{form.user.get_full_name() or form.user.email} ya es parte del equipo. Le avisamos por email.')
+    messages.success(request, f'{person_name(form.user)} ya es parte del equipo. Le avisamos por email.')
     return _artwork_redirect(artwork, 'equipo')
 
 
@@ -1496,7 +1496,7 @@ def artwork_team_remove(request, artwork_id, member_id):
             artwork.save(update_fields=['checkout_team_responsible', 'updated_at'])
         member.delete()
         record_change(artwork, 'Equipo', request.user)
-    messages.success(request, f'{member.user.get_full_name() or member.user.email} ya no es parte del equipo.')
+    messages.success(request, f'{person_name(member.user)} ya no es parte del equipo.')
     return _artwork_redirect(artwork, 'equipo')
 
 
@@ -1511,7 +1511,7 @@ def artwork_team_access(request, artwork_id, member_id):
             or member.user_id == artwork.owner_id
         ):
             return HttpResponseForbidden('No podés cambiar quién edita esta propuesta.')
-        name = member.user.get_full_name() or member.user.email
+        name = person_name(member.user)
         if request.POST.get('can_edit') == 'on':
             artwork.collaborators.add(member.user)
             messages.success(request, f'{name} ahora puede editar la propuesta.')
@@ -1873,9 +1873,9 @@ def artwork_contact(request, event_slug, artwork_id):
         elif form.cleaned_data['estafa_contact'] and form.cleaned_data['estafa_contact'].pk != previous_id:
             artwork = form.save()
             contact = artwork.estafa_contact
-            history.log(artwork, history.ESTAFA, request.user, f'Asignó a {contact.get_full_name() or contact.email} como contacto de ESTAFA')
+            history.log(artwork, history.ESTAFA, request.user, f'Asignó a {person_name(contact)} como contacto de ESTAFA')
             transaction.on_commit(lambda: _send_contact_email(artwork))
-            messages.success(request, f'{contact.get_full_name() or contact.email} es el contacto de ESTAFA. Le avisamos al equipo por email.')
+            messages.success(request, f'{person_name(contact)} es el contacto de ESTAFA. Le avisamos al equipo por email.')
         elif not form.cleaned_data['estafa_contact'] and previous_id:
             form.save()
             history.log(artwork, history.ESTAFA, request.user, 'Quitó el contacto de ESTAFA')
@@ -2358,7 +2358,7 @@ def artwork_mad(request, event_slug, artwork_id):
     return render(request, 'art/mad_artwork.html', {
         **_estafa_context(request.user, event, tab='mad'),
         'artwork': artwork, 'artwork_files': artwork.files.all(),
-        'team_messages': artwork.history.filter(kind=history.MESSAGE).select_related('actor').order_by('-created_at'),
+        'team_messages': artwork.history.filter(kind=history.MESSAGE).select_related('actor__profile').order_by('-created_at'),
         'can_message': artwork.can_message(request.user),
         'show_full_link': not _mad_only(request.user),
     })

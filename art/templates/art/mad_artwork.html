@@ -44,7 +44,7 @@
         {% if team_messages %}
         <ol class="mad-messages list-unstyled mb-0 mt-3">
             {% for entry in team_messages %}
-            <li><time class="text-muted small" datetime="{{ entry.created_at|date:'c' }}">{{ entry.created_at|date:'d/m/Y H:i' }}</time> <strong>{% if entry.actor %}{{ entry.actor.get_full_name|default:entry.actor.email }}{% else %}Cuenta archivada{% endif %}</strong><span class="mad-message-text">{{ entry.detail|linebreaksbr }}</span></li>
+            <li><time class="text-muted small" datetime="{{ entry.created_at|date:'c' }}">{{ entry.created_at|date:'d/m/Y H:i' }}</time> <strong>{% if entry.actor %}{{ entry.actor|person_name }}{% else %}Cuenta archivada{% endif %}</strong><span class="mad-message-text">{{ entry.detail|linebreaksbr }}</span></li>
             {% endfor %}
         </ol>
         {% else %}<p class="small text-muted mb-0 mt-3">Todavía no hay mensajes al equipo.</p>{% endif %}

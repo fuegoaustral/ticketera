@@ -19,7 +19,7 @@
         <details{% if targets|length <= 8 %} open{% endif %}>
             <summary class="small">Ver las {{ targets|length }} propuesta{{ targets|length|pluralize }}</summary>
             <ul class="bulk-targets list-unstyled small mb-0 mt-2">
-                {% for artwork in targets %}<li><strong>{{ artwork.title|default:'Propuesta de Arte sin título' }}</strong> <span class="text-muted">· {% if artwork.owner %}{{ artwork.owner.get_full_name|default:artwork.owner.email }}{% else %}Sin responsable{% endif %}{% if artwork.team_emails|length > 1 %} y {{ artwork.team_emails|length|add:"-1" }} más del equipo{% endif %}</span></li>{% endfor %}
+                {% for artwork in targets %}<li><strong>{{ artwork.title|default:'Propuesta de Arte sin título' }}</strong> <span class="text-muted">· {% if artwork.owner %}{{ artwork.owner|person_name }}{% else %}Sin responsable{% endif %}{% if artwork.team_emails|length > 1 %} y {{ artwork.team_emails|length|add:"-1" }} más del equipo{% endif %}</span></li>{% endfor %}
             </ul>
         </details>
         {% if unreachable %}<p class="small text-muted mb-0 mt-2">No le llega a {{ unreachable|length }} propuesta{{ unreachable|length|pluralize }} sin email de contacto: {% for artwork in unreachable %}{{ artwork.title|default:'sin título' }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
