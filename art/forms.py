@@ -15,7 +15,7 @@ from .models import (
     Artwork, ArtworkFile, ArtworkGrantItem,
     ArtworkPhoto, ArtworkProvider, ArtworkProviderVehicle, EstafaNotificationPreference,
 )
-from .templatetags.art_format import person_label
+from .templatetags.art_format import person_label, person_name
 
 # La potencia del sonido se escribe con su unidad: «1200 W», «1,2 kW», «100 dB», «100 decibeles».
 SOUND_UNIT = re.compile(r'\d.*?(?<![a-z])(k?w|watts?|db|decibel(es)?)\b', re.IGNORECASE)
@@ -106,7 +106,7 @@ def _limit_to_team(field, artwork):
     field.queryset = User.objects.filter(
         pk__in=artwork.team_members().values('user'),
     ).order_by('first_name', 'last_name', 'email')
-    field.label_from_instance = lambda user: user.get_full_name() or user.email
+    field.label_from_instance = person_label
     field.empty_label = 'Elegí una persona del equipo'
 
 
@@ -780,7 +780,7 @@ class ArtworkTeamBenefitsForm(InvalidFieldsMixin, forms.Form):
             date_attrs['min'] = timezone.localtime(self.group.ingreso_anticipado_desde).date().isoformat()
         date_attrs['max'] = timezone.localtime(self.event.start).date().isoformat()
         for member in members:
-            name = member.user.get_full_name() or member.user.email
+            name = person_name(member.user)
             member.has_ticket = member.user_id in ticket_holders
             self.fields[f'early_{member.pk}'] = forms.DateField(
                 required=False, label=f'Ingreso anticipado de {name}', initial=member.ingreso_anticipado_fecha,
