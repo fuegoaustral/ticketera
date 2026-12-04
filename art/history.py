@@ -65,7 +65,7 @@ def log_edit(artwork, section, actor, fields=(), kind=EDIT, important=None):
 
 def timeline(artwork, program):
     """El historial guardado más los cierres del programa que ya pasaron, de lo más nuevo a lo más viejo."""
-    events = list(artwork.history.select_related('actor'))
+    events = list(artwork.history.select_related('actor__profile'))
     now = timezone.now()
     for block, label in CLOSURES:
         if block in ('grant', 'grant_report') and not program.grants_enabled:

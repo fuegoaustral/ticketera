@@ -13,7 +13,7 @@
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
             <p class="d-flex flex-wrap align-items-center gap-2 mb-0">
                 {% include 'art/_status_badge.html' %}
-                {% if artwork.status_changed_at %}<small class="text-muted">Desde el {{ artwork.status_changed_at|date:'d/m/Y H:i' }}{% if artwork.status_changed_by %} · {{ artwork.status_changed_by.get_full_name|default:artwork.status_changed_by.email }}{% endif %}</small>{% endif %}
+                {% if artwork.status_changed_at %}<small class="text-muted">Desde el {{ artwork.status_changed_at|date:'d/m/Y H:i' }}{% if artwork.status_changed_by %} · {{ artwork.status_changed_by|person_name }}{% endif %}</small>{% endif %}
             </p>
             {% if can_manage and artwork.status == 'active' or can_manage and artwork.status == 'rejected' %}
             <button class="btn btn-sm review-reopen ms-auto" type="button" data-bs-toggle="modal" data-bs-target="#reopen-modal"><i class="fas fa-rotate-left me-1" aria-hidden="true"></i>Volver a inscripción pendiente</button>
@@ -75,7 +75,7 @@
             {% for entry in history %}
             <li class="history-entry history-{{ entry.kind }}" data-kind="{{ entry.kind }}"{% if entry.important %} data-important{% endif %}{% if entry.is_new %} data-new{% endif %}>
                 <time class="history-when" datetime="{{ entry.created_at|date:'c' }}">{% if entry.is_new %}<span class="history-new-dot" title="Nuevo desde tu última visita"></span><span class="visually-hidden">Nuevo: </span>{% endif %}{{ entry.created_at|date:'d/m/Y H:i' }}</time>
-                <span class="history-what">{% if entry.kind == 'close' %}<i class="fas fa-lock me-1" aria-hidden="true"></i>{{ entry.summary }}{% else %}<strong>{% if entry.actor %}{{ entry.actor.get_full_name|default:entry.actor.email }}{% else %}Cuenta archivada{% endif %}</strong> {{ entry.summary|lower_first }}{% endif %}{% if entry.detail %}{% if entry.kind == 'status' or entry.kind == 'message' %}<span class="history-message">{{ entry.detail|linebreaksbr }}</span>{% else %}<span class="history-fields"> · {{ entry.detail }}</span>{% endif %}{% endif %}</span>
+                <span class="history-what">{% if entry.kind == 'close' %}<i class="fas fa-lock me-1" aria-hidden="true"></i>{{ entry.summary }}{% else %}<strong>{% if entry.actor %}{{ entry.actor|person_name }}{% else %}Cuenta archivada{% endif %}</strong> {{ entry.summary|lower_first }}{% endif %}{% if entry.detail %}{% if entry.kind == 'status' or entry.kind == 'message' %}<span class="history-message">{{ entry.detail|linebreaksbr }}</span>{% else %}<span class="history-fields"> · {{ entry.detail }}</span>{% endif %}{% endif %}</span>
             </li>
             {% endfor %}
             <li class="history-empty text-muted">No hay nada de este tipo en el historial.</li>

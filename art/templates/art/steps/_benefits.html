@@ -1,4 +1,4 @@
-{% comment %}Quién del equipo entra antes y quién se queda después (GrupoMiembro). Cada persona necesita su bono.{% endcomment %}
+{% comment %}Quién del equipo entra antes y quién se queda después (GrupoMiembro). Cada persona necesita su bono.{% endcomment %}{% load art_format %}
 {% with group=benefits_form.group %}
 <fieldset class="step-group" id="ingreso-personas">
     <legend>Quién entra antes y quién se queda después</legend>
@@ -14,7 +14,7 @@
             <tbody>
                 {% for member in benefits_form.members %}
                 <tr class="{% if not member.has_ticket %}is-disabled{% endif %}{% if member.early_field.errors %} has-error{% endif %}">
-                    <th scope="row">{{ member.user.get_full_name|default:member.user.email }}{% if not member.has_ticket %}<small><i class="fas fa-triangle-exclamation me-1" aria-hidden="true"></i>Necesita su bono</small>{% endif %}</th>
+                    <th scope="row">{{ member.user|person_name }}{% if not member.has_ticket %}<small><i class="fas fa-triangle-exclamation me-1" aria-hidden="true"></i>Necesita su bono</small>{% endif %}</th>
                     <td data-label="Ingreso anticipado">
                         {% if can_edit_logistics %}<label class="visually-hidden" for="{{ member.early_field.id_for_label }}">{{ member.early_field.label }}</label>{{ member.early_field }}{% else %}{{ member.ingreso_anticipado_fecha|date:'d/m'|default:'—' }}{% endif %}
                         {% if member.early_field.errors %}<div class="field-error" id="{{ member.early_field.id_for_label }}-error">{% for error in member.early_field.errors %}<p><i class="fas fa-circle-exclamation" aria-hidden="true"></i>{{ error }}</p>{% endfor %}</div>{% endif %}
