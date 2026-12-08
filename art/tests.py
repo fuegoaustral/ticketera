@@ -1064,6 +1064,17 @@ class ArtworkFlowTest(TestCase):
         }, artwork=existing)
         self.assertTrue(unchanged.is_valid(), unchanged.errors)
 
+    def test_public_description_counts_line_breaks_like_the_browser(self):
+        # El navegador cuenta cada salto como 1 carácter pero lo envía como \r\n.
+        description = '\r\n'.join(['x' * 50, 'x' * 50, 'x' * 50, 'x' * 47])
+        artwork = Artwork.objects.create(event=self.event, owner=self.owner, title='Desbio')
+        form = self.artwork_form(
+            {'title': 'Desbio', 'public_description': description, 'expected_version': artwork.version}, artwork=artwork,
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data['public_description'], description.replace('\r\n', '\n'))
+        self.assertEqual(len(form.cleaned_data['public_description']), 200)
+
     def test_planned_registration_is_closed(self):
         self.client.force_login(self.owner)
         url = reverse('artwork_create', args=[self.event.slug])
