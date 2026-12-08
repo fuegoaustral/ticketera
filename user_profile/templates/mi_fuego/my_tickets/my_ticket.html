@@ -273,7 +273,7 @@
                                         <span class="badge" style="font-size: 0.75rem; background-color: #9370DB !important; color: white !important;">Transmutador</span>
                                     {% endif %}
                                     {% if ticket.volunteer_umpalumpa %}
-                                        <span class="badge" style="font-size: 0.75rem; background-color: #8B0000 !important; color: white !important;">CAOS</span>
+                                        <span class="badge" style="font-size: 0.75rem; background-color: #8B0000 !important; color: white !important;">CAOS{% if ticket.volunteer_caos_armado or ticket.volunteer_caos_desarme %} ({% if ticket.volunteer_caos_armado %}Armado{% endif %}{% if ticket.volunteer_caos_armado and ticket.volunteer_caos_desarme %} / {% endif %}{% if ticket.volunteer_caos_desarme %}Desarme{% endif %}){% endif %}</span>
                                     {% endif %}
                                     {% if ticket.volunteer_mad %}
                                         <span class="badge" style="font-size: 0.75rem; background-color: #FF8C00 !important; color: white !important;">MAD</span>
@@ -381,7 +381,7 @@
                                                     <span class="badge" style="background-color: #9370DB !important; color: white !important;">Transmutador</span>
                                                     {% endif %}
                                                     {% if ticket.volunteer_umpalumpa %}
-                                                    <span class="badge" style="background-color: #8B0000 !important; color: white !important;">CAOS</span>
+                                                    <span class="badge" style="background-color: #8B0000 !important; color: white !important;">CAOS{% if ticket.volunteer_caos_armado or ticket.volunteer_caos_desarme %} ({% if ticket.volunteer_caos_armado %}Armado{% endif %}{% if ticket.volunteer_caos_armado and ticket.volunteer_caos_desarme %} / {% endif %}{% if ticket.volunteer_caos_desarme %}Desarme{% endif %}){% endif %}</span>
                                                     {% endif %}
                                                     {% if ticket.volunteer_mad %}
                                                     <span class="badge" style="background-color: #FF8C00 !important; color: white !important;">MAD</span>
@@ -1132,6 +1132,8 @@ console.error('Error checking for updates:', error);
                 currentState.volunteer_ranger !== ticket.volunteer_ranger ||
                 currentState.volunteer_transmutator !== ticket.volunteer_transmutator ||
                 currentState.volunteer_umpalumpa !== ticket.volunteer_umpalumpa ||
+                currentState.volunteer_caos_armado !== ticket.volunteer_caos_armado ||
+                currentState.volunteer_caos_desarme !== ticket.volunteer_caos_desarme ||
                 currentState.volunteer_mad !== ticket.volunteer_mad ||
                 currentState.is_transfer_completed !== ticket.is_transfer_completed ||
                 currentState.is_transfer_pending !== ticket.is_transfer_pending;
@@ -1149,6 +1151,8 @@ console.error('Error checking for updates:', error);
             currentTicketStates[ticket.key].volunteer_ranger = ticket.volunteer_ranger;
             currentTicketStates[ticket.key].volunteer_transmutator = ticket.volunteer_transmutator;
             currentTicketStates[ticket.key].volunteer_umpalumpa = ticket.volunteer_umpalumpa;
+            currentTicketStates[ticket.key].volunteer_caos_armado = ticket.volunteer_caos_armado;
+            currentTicketStates[ticket.key].volunteer_caos_desarme = ticket.volunteer_caos_desarme;
             currentTicketStates[ticket.key].volunteer_mad = ticket.volunteer_mad;
             currentTicketStates[ticket.key].is_transfer_completed = ticket.is_transfer_completed;
             currentTicketStates[ticket.key].is_transfer_pending = ticket.is_transfer_pending;
@@ -1260,6 +1264,8 @@ console.error('Error checking for updates:', error);
                         ranger: currentTicketStates[ticket.key].volunteer_ranger,
                         transmutator: currentTicketStates[ticket.key].volunteer_transmutator,
                         umpalumpa: currentTicketStates[ticket.key].volunteer_umpalumpa,
+                        caos_armado: currentTicketStates[ticket.key].volunteer_caos_armado,
+                        caos_desarme: currentTicketStates[ticket.key].volunteer_caos_desarme,
                         mad: currentTicketStates[ticket.key].volunteer_mad
                     } : null;
                     
@@ -1267,6 +1273,8 @@ console.error('Error checking for updates:', error);
                         currentVolunteerState.ranger !== ticket.volunteer_ranger ||
                         currentVolunteerState.transmutator !== ticket.volunteer_transmutator ||
                         currentVolunteerState.umpalumpa !== ticket.volunteer_umpalumpa ||
+                        currentVolunteerState.caos_armado !== ticket.volunteer_caos_armado ||
+                        currentVolunteerState.caos_desarme !== ticket.volunteer_caos_desarme ||
                         currentVolunteerState.mad !== ticket.volunteer_mad;
                     
                     if (volunteerStateChanged) {
@@ -1300,7 +1308,11 @@ console.error('Error checking for updates:', error);
                                 volunteerBadges.push('<span class="badge" style="font-size: 0.75rem; background-color: #9370DB !important; color: white !important;">Transmutador</span>');
                             }
                             if (ticket.volunteer_umpalumpa) {
-                                volunteerBadges.push('<span class="badge" style="font-size: 0.75rem; background-color: #8B0000 !important; color: white !important;">CAOS</span>');
+                                const caosParts = [];
+                                if (ticket.volunteer_caos_armado) caosParts.push('Armado');
+                                if (ticket.volunteer_caos_desarme) caosParts.push('Desarme');
+                                const caosLabel = caosParts.length ? 'CAOS (' + caosParts.join(' / ') + ')' : 'CAOS';
+                                volunteerBadges.push('<span class="badge" style="font-size: 0.75rem; background-color: #8B0000 !important; color: white !important;">' + caosLabel + '</span>');
                             }
                             if (ticket.volunteer_mad) {
                                 volunteerBadges.push('<span class="badge" style="font-size: 0.75rem; background-color: #FF8C00 !important; color: white !important;">MAD</span>');
@@ -1352,6 +1364,8 @@ console.error('Error checking for updates:', error);
             currentTicketStates[ticket.key].volunteer_ranger = ticket.volunteer_ranger;
             currentTicketStates[ticket.key].volunteer_transmutator = ticket.volunteer_transmutator;
             currentTicketStates[ticket.key].volunteer_umpalumpa = ticket.volunteer_umpalumpa;
+            currentTicketStates[ticket.key].volunteer_caos_armado = ticket.volunteer_caos_armado;
+            currentTicketStates[ticket.key].volunteer_caos_desarme = ticket.volunteer_caos_desarme;
             currentTicketStates[ticket.key].volunteer_mad = ticket.volunteer_mad;
             currentTicketStates[ticket.key].is_transfer_completed = ticket.is_transfer_completed;
             currentTicketStates[ticket.key].is_transfer_pending = ticket.is_transfer_pending;
