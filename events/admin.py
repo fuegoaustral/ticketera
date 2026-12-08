@@ -5,9 +5,11 @@ from django.db import connection
 from django.urls import path
 from django.shortcuts import render
 from django.forms import ModelForm
+from django.db.models import Count, Q
 import csv
 
 from art.admin import ArtProgramInline
+from tickets.models import NewTicket
 from .models import (
     Event,
     EventTermsAndConditions,
@@ -77,6 +79,8 @@ class EventAdmin(admin.ModelAdmin):
             path('late-checkout-report/', self.late_checkout_report_view, name='event_late_checkout_report'),
             path('export-late-checkout-csv/', self.export_late_checkout_csv, name='export_late_checkout_csv'),
             path('export-late-checkout-pdf/', self.export_late_checkout_pdf, name='export_late_checkout_pdf'),
+            path('volunteers-summary/', self.volunteers_summary_view, name='event_volunteers_summary'),
+            path('export-volunteers-csv/', self.export_volunteers_csv, name='export_volunteers_csv'),
         ]
         return custom_urls + urls
 
@@ -104,6 +108,10 @@ class EventAdmin(admin.ModelAdmin):
                         upp.document_number,
                         tt.name,
                         COALESCE(tn.volunteer_umpalumpa, false) as CAOS,
+                    COALESCE(tn.volunteer_caos_armado, false) as CAOS_ARMADO,
+                    COALESCE(tn.volunteer_caos_desarme, false) as CAOS_DESARME,
+                        COALESCE(tn.volunteer_caos_armado, false) as CAOS_ARMADO,
+                        COALESCE(tn.volunteer_caos_desarme, false) as CAOS_DESARME,
                         COALESCE(tn.volunteer_transmutator, false) as TRANSMUTADOR,
                         COALESCE(tn.volunteer_ranger, false) as RANGER,
                         COALESCE(tn.volunteer_mad, false) as MAD,
@@ -180,6 +188,8 @@ class EventAdmin(admin.ModelAdmin):
                     upp.document_number,
                     tt.name,
                     COALESCE(tn.volunteer_umpalumpa, false) as CAOS,
+                    COALESCE(tn.volunteer_caos_armado, false) as CAOS_ARMADO,
+                    COALESCE(tn.volunteer_caos_desarme, false) as CAOS_DESARME,
                     COALESCE(tn.volunteer_transmutator, false) as TRANSMUTADOR,
                     COALESCE(tn.volunteer_ranger, false) as RANGER,
                     COALESCE(tn.volunteer_mad, false) as MAD,
@@ -930,6 +940,135 @@ class EventAdmin(admin.ModelAdmin):
         response['Content-Disposition'] = f'attachment; filename="{filename}"'
         
         return response
+
+    # --- Resumen de voluntarios ---
+
+    VOLUNTEER_ROLES = [
+        ('ranger', 'Ranger', Q(volunteer_ranger=True)),
+        ('transmutator', 'Transmutador', Q(volunteer_transmutator=True)),
+        ('caos', 'CAOS', Q(volunteer_umpalumpa=True)),
+        ('caos_armado', 'CAOS - Armado', Q(volunteer_umpalumpa=True, volunteer_caos_armado=True)),
+        ('caos_desarme', 'CAOS - Desarme', Q(volunteer_umpalumpa=True, volunteer_caos_desarme=True)),
+        ('caos_sin_especificar', 'CAOS - Sin especificar',
+         Q(volunteer_umpalumpa=True) & ~Q(volunteer_caos_armado=True) & ~Q(volunteer_caos_desarme=True)),
+        ('mad', 'MAD', Q(volunteer_mad=True)),
+    ]
+
+    @staticmethod
+    def _any_volunteer_q():
+        return (Q(volunteer_ranger=True) | Q(volunteer_transmutator=True)
+                | Q(volunteer_umpalumpa=True) | Q(volunteer_mad=True))
+
+    @staticmethod
+    def _can_view_volunteers(user):
+        return (user.is_superuser
+                or user.has_perm('tickets.admin_volunteers')
+                or user.groups.filter(name='tickets_report_viewers').exists())
+
+    @staticmethod
+    def _volunteer_roles_label(ticket):
+        roles = []
+        if ticket.volunteer_ranger:
+            roles.append('Ranger')
+        if ticket.volunteer_transmutator:
+            roles.append('Transmutador')
+        if ticket.volunteer_umpalumpa:
+            parts = [name for flag, name in ((ticket.volunteer_caos_armado, 'Armado'),
+                                             (ticket.volunteer_caos_desarme, 'Desarme')) if flag]
+            roles.append(f"CAOS ({' / '.join(parts)})" if parts else 'CAOS')
+        if ticket.volunteer_mad:
+            roles.append('MAD')
+        return ', '.join(roles)
+
+    def _volunteer_rows(self, event_id, role=None):
+        qs = (NewTicket.objects
+              .filter(event_id=event_id)
+              .filter(self._any_volunteer_q())
+              .select_related('owner', 'owner__profile', 'ticket_type')
+              .order_by('owner__last_name', 'owner__first_name'))
+        role_q = {key: q for key, _, q in self.VOLUNTEER_ROLES}.get(role)
+        if role_q is not None:
+            qs = qs.filter(role_q)
+        for ticket in qs:
+            owner = ticket.owner
+            profile = getattr(owner, 'profile', None) if owner else None
+            yield ticket, {
+                'first_name': owner.first_name if owner else '',
+                'last_name': owner.last_name if owner else '',
+                'email': owner.email if owner else '',
+                'phone': (profile.phone or '') if profile else '',
+                'document_number': (profile.document_number or '') if profile else '',
+                'ticket_type': ticket.ticket_type.name,
+                'roles': self._volunteer_roles_label(ticket),
+            }
+
+    def volunteers_summary_view(self, request):
+        if not self._can_view_volunteers(request.user):
+            return HttpResponse('Permission Denied', status=403)
+
+        events = Event.objects.all().order_by('-start')
+        event_id = request.GET.get('event_id') or ''
+        role = request.GET.get('role') or ''
+        if not event_id:
+            main_event = Event.get_main_event()
+            event_id = str(main_event.id) if main_event else ''
+
+        role_counts = {
+            f'count_{key}': Count('id', filter=q) for key, _, q in self.VOLUNTEER_ROLES
+        }
+
+        # Totales por evento activo
+        overview = (NewTicket.objects
+                    .filter(event__active=True)
+                    .values('event_id', 'event__name')
+                    .annotate(total=Count('id', filter=self._any_volunteer_q()), **role_counts)
+                    .order_by('event__name'))
+
+        summary = None
+        volunteers = []
+        if event_id:
+            summary = (NewTicket.objects
+                       .filter(event_id=event_id)
+                       .aggregate(total=Count('id', filter=self._any_volunteer_q()), **role_counts))
+            volunteers = [row for _, row in self._volunteer_rows(event_id, role)]
+
+        context = {
+            'events': events,
+            'selected_event': event_id,
+            'selected_role': role,
+            'roles': [(key, label) for key, label, _ in self.VOLUNTEER_ROLES],
+            'overview': overview,
+            'summary': summary,
+            'volunteers': volunteers,
+            'opts': self.model._meta,
+            'title': 'Resumen de Voluntarios',
+        }
+        return render(request, 'admin/events/volunteers_summary.html', context)
+
+    def export_volunteers_csv(self, request):
+        if not self._can_view_volunteers(request.user):
+            return HttpResponse('Permission Denied', status=403)
+        event_id = request.GET.get('event_id')
+        if not event_id:
+            return HttpResponse('Event ID is required', status=400)
+        role = request.GET.get('role') or None
+
+        response = HttpResponse(content_type='text/csv')
+        suffix = f'_{role}' if role else ''
+        response['Content-Disposition'] = f'attachment; filename="voluntarios_{event_id}{suffix}.csv"'
+        writer = csv.writer(response)
+        writer.writerow(['Nombre', 'Apellido', 'Email', 'Teléfono', 'Documento', 'Tipo de bono',
+                         'Ranger', 'Transmutador', 'CAOS', 'CAOS Armado', 'CAOS Desarme', 'MAD'])
+        for ticket, row in self._volunteer_rows(event_id, role):
+            writer.writerow([
+                row['first_name'], row['last_name'], row['email'], row['phone'],
+                row['document_number'], row['ticket_type'],
+                *['Sí' if flag else '' for flag in (
+                    ticket.volunteer_ranger, ticket.volunteer_transmutator, ticket.volunteer_umpalumpa,
+                    ticket.volunteer_caos_armado, ticket.volunteer_caos_desarme, ticket.volunteer_mad)],
+            ])
+        return response
+
 
 class EventTermsAndConditionsAdmin(admin.ModelAdmin):
     list_display = ('title', 'slug', 'event', 'order', 'has_description')

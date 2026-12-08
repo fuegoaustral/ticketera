@@ -136,6 +136,8 @@ def transfer_ticket(request, ticket_key):
             ticket.volunteer_ranger = None
             ticket.volunteer_transmutator = None
             ticket.volunteer_umpalumpa = None
+            ticket.volunteer_caos_armado = None
+            ticket.volunteer_caos_desarme = None
             ticket.volunteer_mad = None
 
             new_ticket_transfer.save()
@@ -241,6 +243,8 @@ def assign_ticket(request, ticket_key):
     ticket.volunteer_ranger = None
     ticket.volunteer_transmutator = None
     ticket.volunteer_umpalumpa = None
+    ticket.volunteer_caos_armado = None
+    ticket.volunteer_caos_desarme = None
     ticket.volunteer_mad = None
     ticket.save()
 
@@ -316,6 +320,8 @@ def unassign_ticket(request, ticket_key):
     ticket.volunteer_ranger = None
     ticket.volunteer_transmutator = None
     ticket.volunteer_umpalumpa = None
+    ticket.volunteer_caos_armado = None
+    ticket.volunteer_caos_desarme = None
     ticket.owner = None
 
     ticket.save()

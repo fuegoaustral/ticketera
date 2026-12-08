@@ -610,7 +610,7 @@ class NewTicketAdmin(admin.ModelAdmin):
             'fields': ('is_used', 'used_at', 'scanned_by', 'notes')
         }),
         ('Voluntariado', {
-            'fields': ('volunteer_ranger', 'volunteer_transmutator', 'volunteer_umpalumpa', 'volunteer_mad'),
+            'fields': ('volunteer_ranger', 'volunteer_transmutator', 'volunteer_umpalumpa', 'volunteer_caos_armado', 'volunteer_caos_desarme', 'volunteer_mad'),
             'classes': ('collapse',)
         }),
     )

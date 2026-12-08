@@ -1,0 +1,164 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls %}
+
+{% block content %}
+<div id="content-main">
+    <h1>Resumen de Voluntarios</h1>
+
+    {% if overview %}
+        <h2>Eventos activos</h2>
+        <div class="results">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Evento</th>
+                        <th>Total</th>
+                        <th>Ranger</th>
+                        <th>Transmutador</th>
+                        <th>CAOS</th>
+                        <th>CAOS Armado</th>
+                        <th>CAOS Desarme</th>
+                        <th>CAOS sin especificar</th>
+                        <th>MAD</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in overview %}
+                        <tr>
+                            <td><a href="?event_id={{ row.event_id }}"><strong>{{ row.event__name }}</strong></a></td>
+                            <td><strong>{{ row.total }}</strong></td>
+                            <td>{{ row.count_ranger }}</td>
+                            <td>{{ row.count_transmutator }}</td>
+                            <td>{{ row.count_caos }}</td>
+                            <td>{{ row.count_caos_armado }}</td>
+                            <td>{{ row.count_caos_desarme }}</td>
+                            <td>{{ row.count_caos_sin_especificar }}</td>
+                            <td>{{ row.count_mad }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% endif %}
+
+    <h2 style="margin-top: 30px;">Detalle por evento</h2>
+    <form method="get">
+        <div style="margin-bottom: 20px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+            <label for="event_id">Evento:</label>
+            <select name="event_id" id="event_id">
+                <option value="">Seleccionar evento</option>
+                {% for event in events %}
+                    <option value="{{ event.id }}" {% if event.id|stringformat:"s" == selected_event %}selected{% endif %}>
+                        {{ event.name }}
+                    </option>
+                {% endfor %}
+            </select>
+
+            <label for="role">Rol:</label>
+            <select name="role" id="role">
+                <option value="">Todos</option>
+                {% for key, label in roles %}
+                    <option value="{{ key }}" {% if key == selected_role %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+
+            <button type="submit" class="button">Buscar</button>
+
+            {% if selected_event %}
+                <a href="{% url 'admin:export_volunteers_csv' %}?event_id={{ selected_event }}{% if selected_role %}&role={{ selected_role }}{% endif %}" class="button">Exportar a CSV</a>
+            {% endif %}
+        </div>
+    </form>
+
+    {% if summary %}
+        <div class="volunteer-cards">
+            <div class="volunteer-card total"><span>{{ summary.total }}</span>Voluntarios</div>
+            <div class="volunteer-card"><span>{{ summary.count_ranger }}</span>Ranger</div>
+            <div class="volunteer-card"><span>{{ summary.count_transmutator }}</span>Transmutador</div>
+            <div class="volunteer-card">
+                <span>{{ summary.count_caos }}</span>CAOS
+                <small>Armado: {{ summary.count_caos_armado }} · Desarme: {{ summary.count_caos_desarme }}{% if summary.count_caos_sin_especificar %} · Sin especificar: {{ summary.count_caos_sin_especificar }}{% endif %}</small>
+            </div>
+            <div class="volunteer-card"><span>{{ summary.count_mad }}</span>MAD</div>
+        </div>
+        <p class="help">Una persona puede anotarse en más de un rol, por eso la suma de roles puede superar el total. Armado y Desarme también pueden coincidir.</p>
+    {% endif %}
+
+    {% if volunteers %}
+        <div class="results">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Apellido</th>
+                        <th>Nombre</th>
+                        <th>Email</th>
+                        <th>Teléfono</th>
+                        <th>Documento</th>
+                        <th>Tipo de bono</th>
+                        <th>Roles</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for v in volunteers %}
+                        <tr>
+                            <td>{{ v.last_name }}</td>
+                            <td>{{ v.first_name }}</td>
+                            <td>{{ v.email }}</td>
+                            <td>{{ v.phone }}</td>
+                            <td>{{ v.document_number }}</td>
+                            <td>{{ v.ticket_type }}</td>
+                            <td>{{ v.roles }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            <p>{{ volunteers|length }} voluntario{{ volunteers|length|pluralize }}</p>
+        </div>
+    {% elif selected_event %}
+        <p>No hay voluntarios para este filtro.</p>
+    {% endif %}
+</div>
+
+<style>
+    .results table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 10px;
+    }
+    .results th,
+    .results td {
+        padding: 8px 12px;
+        text-align: left;
+        border-bottom: 1px solid var(--border-color, #ddd);
+    }
+    .results th {
+        background-color: var(--header-bg, #f8f9fa);
+        font-weight: bold;
+    }
+    .volunteer-cards {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 8px;
+    }
+    .volunteer-card {
+        border: 1px solid var(--border-color, #ddd);
+        border-radius: 6px;
+        padding: 12px 16px;
+        min-width: 130px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+    .volunteer-card span {
+        font-size: 1.8em;
+        font-weight: bold;
+    }
+    .volunteer-card small {
+        color: var(--body-quiet-color, #666);
+    }
+    .volunteer-card.total {
+        border-color: var(--primary, #79aec8);
+    }
+</style>
+{% endblock %}
