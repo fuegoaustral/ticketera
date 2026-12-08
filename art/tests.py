@@ -369,6 +369,12 @@ class ArtworkFlowTest(TestCase):
         self.assertContains(page, '<meta name="twitter:title" content="Convocatoria de Arte 2027">', html=False)
         self.assertContains(page, '<meta property="og:description" content="Sumá tu propuesta de Arte">', html=False)
         self.assertNotContains(page, 'La convocatoria de Arte de Fuego Austral')
+        # {cierre} toma la fecha de cierre de inscripción de la base.
+        self.program.share_description = 'Tenés tiempo hasta el {cierre}'
+        self.program.registration_closes = timezone.make_aware(datetime(2026, 12, 21, 23, 59))
+        self.program.save(update_fields=['share_description', 'registration_closes'])
+        page = self.client.get(reverse('art_dashboard'))
+        self.assertContains(page, '<meta property="og:description" content="Tenés tiempo hasta el 21/12">', html=False)
         # Fuera de Arte, la vista previa sigue siendo la del evento.
         self.client.logout()
         self.assertNotContains(self.client.get(settings.LOGIN_URL), 'art/programs/banner.jpg')
@@ -1057,6 +1063,17 @@ class ArtworkFlowTest(TestCase):
             'expected_version': existing.version,
         }, artwork=existing)
         self.assertTrue(unchanged.is_valid(), unchanged.errors)
+
+    def test_public_description_counts_line_breaks_like_the_browser(self):
+        # El navegador cuenta cada salto como 1 carácter pero lo envía como \r\n.
+        description = '\r\n'.join(['x' * 50, 'x' * 50, 'x' * 50, 'x' * 47])
+        artwork = Artwork.objects.create(event=self.event, owner=self.owner, title='Desbio')
+        form = self.artwork_form(
+            {'title': 'Desbio', 'public_description': description, 'expected_version': artwork.version}, artwork=artwork,
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data['public_description'], description.replace('\r\n', '\n'))
+        self.assertEqual(len(form.cleaned_data['public_description']), 200)
 
     def test_planned_registration_is_closed(self):
         self.client.force_login(self.owner)

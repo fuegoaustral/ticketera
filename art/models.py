@@ -52,7 +52,8 @@ class ArtProgram(BaseModel):
     share_description = models.TextField(
         blank=True, verbose_name='Texto para compartir',
         help_text='Lo que se lee al compartir un link de Mi Fuego → Arte (WhatsApp, redes). '
-                  'Vacío: se usa la descripción del evento. Se muestran hasta 200 caracteres.',
+                  'Vacío: se usa la descripción del evento. Se muestran hasta 200 caracteres. '
+                  '{cierre} se reemplaza por la fecha de cierre de inscripción (p. ej. 15/12).',
     )
     registration_opens = models.DateTimeField(
         null=True, blank=True, verbose_name='Apertura de inscripción',
@@ -197,6 +198,16 @@ class ArtProgram(BaseModel):
 
     def opens_at(self, block):
         return getattr(self, f'{block}_opens', None)
+
+    SHARE_DEADLINE = '{cierre}'
+
+    @property
+    def share_text(self):
+        """El texto para compartir, con {cierre} reemplazado por el cierre de inscripción vigente."""
+        text = self.share_description
+        if self.SHARE_DEADLINE in text and self.registration_closes:
+            text = text.replace(self.SHARE_DEADLINE, timezone.localtime(self.registration_closes).strftime('%d/%m'))
+        return text
 
     def deadline_for(self, block):
         return getattr(self, 'registration_closes' if block == 'registration' else f'{block}_deadline', None)
