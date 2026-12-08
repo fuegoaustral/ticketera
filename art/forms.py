@@ -115,7 +115,26 @@ class EstafaContactChoiceField(forms.ModelChoiceField):
         return person_label(user)
 
 
-class InvalidFieldsMixin:
+class NormalizedNewlinesMixin:
+    """Los textareas envían cada salto de línea como \\r\\n, pero el navegador lo cuenta como un carácter.
+
+    Se guarda como \\n para que el límite del servidor coincida con el contador y el maxlength del navegador.
+    """
+
+    def full_clean(self):
+        if self.is_bound:
+            normalize = lambda value: value.replace('\r\n', '\n').replace('\r', '\n') if isinstance(value, str) else value
+            data = self.data.copy()
+            if hasattr(data, 'setlist'):
+                for key in data:
+                    data.setlist(key, [normalize(value) for value in data.getlist(key)])
+            else:
+                data = {key: normalize(value) for key, value in data.items()}
+            self.data = data
+        super().full_clean()
+
+
+class InvalidFieldsMixin(NormalizedNewlinesMixin):
     """Marca en rojo cada campo con error y lo asocia a su mensaje para lectores de pantalla."""
 
     def full_clean(self):
@@ -130,7 +149,7 @@ class InvalidFieldsMixin:
                 attrs['class'] = f"{attrs.get('class', '')} is-invalid".strip()
 
 
-class ArtworkContactForm(forms.ModelForm):
+class ArtworkContactForm(NormalizedNewlinesMixin, forms.ModelForm):
     estafa_contact = EstafaContactChoiceField(
         queryset=User.objects.none(), required=False, empty_label='Sin contacto',
         label='Contacto de ESTAFA',
@@ -553,7 +572,7 @@ def _localized_amount(value):
     return f'{value:,.2f}'.replace(',', 'X').replace('.', ',').replace('X', '.')
 
 
-class ArtworkGrantActionForm(forms.Form):
+class ArtworkGrantActionForm(NormalizedNewlinesMixin, forms.Form):
     """Los datos que pide una acción sobre la beca (aprobar, registrar el pago…). La toman Becas y ESTAFA."""
 
     amount = LocalizedDecimalField(max_digits=14, decimal_places=2, min_value=Decimal('1'))
@@ -619,7 +638,7 @@ class ArtworkGrantActionForm(forms.Form):
         return cleaned
 
 
-class ArtworkGrantItemReviewForm(forms.ModelForm):
+class ArtworkGrantItemReviewForm(NormalizedNewlinesMixin, forms.ModelForm):
     class Meta:
         model = ArtworkGrantItem
         fields = ('review_status', 'review_notes')
@@ -825,7 +844,7 @@ class ArtworkTeamBenefitsForm(InvalidFieldsMixin, forms.Form):
             member.save()
 
 
-class ArtworkTeamAddForm(forms.Form):
+class ArtworkTeamAddForm(NormalizedNewlinesMixin, forms.Form):
     identifier = forms.CharField(
         max_length=254, label='Email o DNI',
         help_text='La persona necesita una cuenta en Fuego Austral.',
@@ -1014,7 +1033,7 @@ class ArtworkReviewForm(InvalidFieldsMixin, forms.ModelForm):
         return cleaned
 
 
-class EstafaNotificationPreferenceForm(forms.ModelForm):
+class EstafaNotificationPreferenceForm(NormalizedNewlinesMixin, forms.ModelForm):
     """En el perfil: qué emails de las obras recibe una persona de ESTAFA, Becas o MAD.
 
     Sólo aparecen las opciones de los equipos de la persona; las demás conservan su valor.
@@ -1056,7 +1075,7 @@ class EstafaNotificationPreferenceForm(forms.ModelForm):
 
 
 
-class BulkTeamMessageForm(forms.Form):
+class BulkTeamMessageForm(NormalizedNewlinesMixin, forms.Form):
     """Un mismo mensaje para el equipo de cada propuesta filtrada."""
 
     subject = forms.CharField(
