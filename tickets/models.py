@@ -373,7 +373,9 @@ class NewTicket(BaseModel):
 
     volunteer_ranger = models.BooleanField('Rangers', null=True, blank=True, )
     volunteer_transmutator = models.BooleanField('Transmutadores', null=True, blank=True, )
-    volunteer_umpalumpa = models.BooleanField('CAOS (Desarme de la Ciudad)', null=True, blank=True, )
+    volunteer_umpalumpa = models.BooleanField('CAOS', null=True, blank=True, )
+    volunteer_caos_armado = models.BooleanField('CAOS - Armado', null=True, blank=True, )
+    volunteer_caos_desarme = models.BooleanField('CAOS - Desarme', null=True, blank=True, )
     volunteer_mad = models.BooleanField('MAD - Para brindar apoyo en el movimiento de obras de arte y sus partes durante FA.', null=True, blank=True, )
 
     def generate_qr_code(self):
@@ -408,6 +410,8 @@ class NewTicket(BaseModel):
             'volunteer_ranger': self.volunteer_ranger,
             'volunteer_transmutator': self.volunteer_transmutator,
             'volunteer_umpalumpa': self.volunteer_umpalumpa,
+            'volunteer_caos_armado': self.volunteer_caos_armado,
+            'volunteer_caos_desarme': self.volunteer_caos_desarme,
             'volunteer_mad': self.volunteer_mad,
             'qr_code': self.generate_qr_code(),
             'is_used': self.is_used,

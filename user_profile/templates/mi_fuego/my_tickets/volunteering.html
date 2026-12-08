@@ -83,6 +83,19 @@
                                             Trabajo previo al evento en La Sede, armado
                                             y desarme del evento en la locación.
                                         </div>
+                                        <div id="caos-options" class="d-flex flex-column gap-1 ps-1"{% if not form.volunteer_umpalumpa.value %} hidden{% endif %}>
+                                            <div class="form-check form-switch">
+                                                {{ form.volunteer_caos_armado }}
+                                                <label class="form-check-label" for="id_volunteer_caos_armado">ARMADO</label>
+                                            </div>
+                                            <div class="form-check form-switch">
+                                                {{ form.volunteer_caos_desarme }}
+                                                <label class="form-check-label" for="id_volunteer_caos_desarme">DESARME</label>
+                                            </div>
+                                        </div>
+                                        {% if form.volunteer_umpalumpa.errors %}
+                                            <div class="alert alert-danger alert-sm mb-0">{{ form.volunteer_umpalumpa.errors|join:" " }}</div>
+                                        {% endif %}
                                     </div>
                                 </div>
                             </div>
@@ -107,6 +120,19 @@
                             {% endif %}
                         </fieldset>
                     </form>
+                    <script>
+                        (function () {
+                            const caos = document.getElementById('id_volunteer_umpalumpa');
+                            const options = document.getElementById('caos-options');
+                            if (!caos || !options) return;
+                            caos.addEventListener('change', function () {
+                                options.hidden = !caos.checked;
+                                if (!caos.checked) {
+                                    options.querySelectorAll('input[type=checkbox]').forEach(function (el) { el.checked = false; });
+                                }
+                            });
+                        })();
+                    </script>
                 {% endif %}
             </div>
         </div>

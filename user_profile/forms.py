@@ -208,13 +208,27 @@ class VolunteeringForm(forms.ModelForm):
     """Formulario para voluntariado"""
     class Meta:
         model = NewTicket
-        fields = ['volunteer_ranger', 'volunteer_transmutator', 'volunteer_umpalumpa', 'volunteer_mad']
+        fields = ['volunteer_ranger', 'volunteer_transmutator', 'volunteer_umpalumpa',
+                  'volunteer_caos_armado', 'volunteer_caos_desarme', 'volunteer_mad']
         widgets = {
             'volunteer_ranger': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
             'volunteer_transmutator': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
             'volunteer_umpalumpa': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'volunteer_caos_armado': forms.CheckboxInput(attrs={'class': 'form-check-input', 'role': 'switch'}),
+            'volunteer_caos_desarme': forms.CheckboxInput(attrs={'class': 'form-check-input', 'role': 'switch'}),
             'volunteer_mad': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
         }
+
+    def clean(self):
+        cleaned_data = super().clean()
+        if cleaned_data.get('volunteer_umpalumpa'):
+            if not cleaned_data.get('volunteer_caos_armado') and not cleaned_data.get('volunteer_caos_desarme'):
+                self.add_error('volunteer_umpalumpa', 'Elegí si querés sumarte al Armado, al Desarme o a ambos.')
+        else:
+            # Sin CAOS no tiene sentido guardar Armado/Desarme
+            cleaned_data['volunteer_caos_armado'] = False
+            cleaned_data['volunteer_caos_desarme'] = False
+        return cleaned_data
 
 
 class ProfileUpdateForm(forms.ModelForm):
