@@ -11,9 +11,11 @@
 
     <p>Te devolvimos el pago completo. Según el medio de pago, puede tardar unos días en verse reflejado.</p>
 
-    <p>Si todavía querés tus bonos, podés hacer una compra nueva:</p>
+    {% if can_buy_again %}
+        <p>Si todavía querés tus bonos, podés hacer una compra nueva:</p>
 
-    {% include 'emails/partials/btn.html' with label='Comprar bonos' href='/' %}
+        {% include 'emails/partials/btn.html' with label='Comprar bonos' href='/' %}
+    {% endif %}
 
     <p>Cualquier duda, escribinos a <a href="mailto:bonos@fuegoaustral.org">bonos@fuegoaustral.org</a>.</p>
 {% endblock %}
