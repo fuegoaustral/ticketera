@@ -19,9 +19,9 @@ logger = logging.getLogger(__name__)
 COUPON_PAYMENT_TYPES = ('ticket', 'atm')
 # A payment in one of these states may still pay the order, so an expired coupon does not cancel it.
 LIVE_PAYMENT_STATUSES = ('approved', 'authorized', 'pending', 'in_process', 'in_mediation')
-# A coupon-expired order is cancelled, but its checkout link still works: money that comes in
-# afterwards must still mint the tickets.
-CONFIRMABLE_STATUSES = (Order.OrderStatus.PENDING, Order.OrderStatus.CANCELLED)
+# Orders an approved payment is acted on: pending ones are confirmed, cancelled ones refunded
+# (a coupon-expired order's MP checkout link still takes payments).
+PAYABLE_STATUSES = (Order.OrderStatus.PENDING, Order.OrderStatus.CANCELLED)
 # Expirations found later than this (old orders cleaned up by the cron) cancel without a mail.
 EXPIRED_MAIL_WINDOW = timedelta(days=2)
 
@@ -111,3 +111,19 @@ def coupon_expired(order, payment, other_payments):
             },
         )
     return True
+
+
+def refund_payment_on_cancelled_order(order, payment):
+    """Money came in for an order already cancelled (its coupon expired, then the buyer paid the
+    same MP checkout link another way): refund it in full, keep the order cancelled, tell the buyer."""
+    from tickets.order_cancellation import refund_payment
+
+    payment_id = str(payment['id'])
+    amount = payment.get('transaction_amount') or 0
+    refund_payment(order, payment_id, amount, idempotency_key=f'mp-cancelled-order-refund:{payment_id}')
+    logger.warning(f"Order {order.key} was cancelled; refunded payment {payment_id} of ${amount}")
+    _send_once(
+        f"mp-cancelled-order-refund:{payment_id}", order,
+        template_name='cancelled_order_refunded',
+        context={'order': order, 'event': order.event, 'amount': amount},
+    )

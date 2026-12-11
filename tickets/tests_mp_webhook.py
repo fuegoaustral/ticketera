@@ -92,13 +92,18 @@ class MercadoPagoWebhookTest(TestCase):
         self.assertEqual(self.order.status, Order.OrderStatus.PENDING)
         self.assertEqual(mail.outbox, [])
 
-    def test_payment_after_cancellation_still_mints(self, mint, _hmac):
+    @patch('tickets.order_cancellation.refund_payment')
+    def test_payment_on_cancelled_order_is_refunded(self, refund, mint, _hmac):
         self.order.status = Order.OrderStatus.CANCELLED
         self.order.save()
         self.notify('payment.created', 'approved')
+        self.notify('payment.updated', 'approved')
         self.order.refresh_from_db()
-        self.assertEqual(self.order.status, Order.OrderStatus.PROCESSING)
-        mint.assert_called_once()
+        self.assertEqual(self.order.status, Order.OrderStatus.CANCELLED)
+        mint.assert_not_called()
+        refund.assert_called_with(self.order, '42', 560000, idempotency_key='mp-cancelled-order-refund:42')
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn('devolvimos', mail.outbox[0].subject)
 
     def test_created_and_updated_for_one_card_payment_mint_once(self, mint, _hmac):
         self.notify('payment.created', 'approved')

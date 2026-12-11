@@ -5,7 +5,7 @@ from django.conf import settings
 from django.db import transaction
 from events.models import Event
 from tickets.models import Order
-from tickets.mp_coupons import CONFIRMABLE_STATUSES, coupon_expired, is_expired_coupon
+from tickets.mp_coupons import PAYABLE_STATUSES, coupon_expired, is_expired_coupon, refund_payment_on_cancelled_order
 
 logger = logging.getLogger(__name__)
 
@@ -34,9 +34,9 @@ def check_pending_payments(event, context):
         logger.info(f"Found {active_events.count()} active event(s)")
         
         # Get pending orders for all active events
-        # Cancelled orders too: a coupon-expired order still gets the tickets if paid later.
+        # Cancelled orders too: money that comes in for one is refunded.
         pending_orders = Order.objects.filter(
-            status__in=CONFIRMABLE_STATUSES,
+            status__in=PAYABLE_STATUSES,
             event__in=active_events
         ).values('id', 'key', 'event_id')
         
@@ -127,8 +127,11 @@ def check_pending_payments(event, context):
                         with transaction.atomic():
                             order = Order.objects.select_for_update().get(id=order_id, key=order_key)
 
-                            if order.status not in CONFIRMABLE_STATUSES:
+                            if order.status not in PAYABLE_STATUSES:
                                 logger.info(f"Order {order_key} is no longer PENDING (current status: {order.status}). Skipping update.")
+                                continue
+                            if order.status == Order.OrderStatus.CANCELLED:
+                                refund_payment_on_cancelled_order(order, approved_payment)
                                 continue
 
                             logger.info(f"Updating order {order_key} status from PENDING to PROCESSING")

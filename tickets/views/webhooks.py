@@ -11,7 +11,10 @@ from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 
 from tickets.models import Order, OrderTicket
-from tickets.mp_coupons import CONFIRMABLE_STATUSES, coupon_expired, coupon_issued, find_order, is_coupon, is_expired_coupon
+from tickets.mp_coupons import (
+    PAYABLE_STATUSES, coupon_expired, coupon_issued, find_order, is_coupon, is_expired_coupon,
+    refund_payment_on_cancelled_order,
+)
 
 PAYMENT_ACTIONS = ('payment.created', 'payment.updated')
 
@@ -129,8 +132,11 @@ def order_approved(order, payment):
     # payment check cron races both: lock the row so the tickets are minted only once.
     with transaction.atomic():
         order = Order.objects.select_for_update().get(pk=order.pk)
-        if order.status not in CONFIRMABLE_STATUSES:
+        if order.status not in PAYABLE_STATUSES:
             logging.info(f"Order {order.key} already confirmed")
+            return
+        if order.status == Order.OrderStatus.CANCELLED:
+            refund_payment_on_cancelled_order(order, payment)
             return
 
         order.status = Order.OrderStatus.PROCESSING

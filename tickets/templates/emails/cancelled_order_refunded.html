@@ -1,0 +1,19 @@
+{% extends 'emails/base.html' %}
+{% block subject %}Te devolvimos tu pago para {{ event.name|safe }}{% endblock %}
+{% block title %}
+    PAGO DEVUELTO
+{% endblock %}
+{% block content %}
+    <p>
+        Recibimos un pago de <b>${{ amount|floatformat:"0g" }}</b> para tu orden <b>#{{ order.id }}</b> de
+        <b>{{ event.name|safe }}</b>, pero esa orden ya estaba cancelada porque su cupón de pago había vencido.
+    </p>
+
+    <p>Te devolvimos el pago completo. Según el medio de pago, puede tardar unos días en verse reflejado.</p>
+
+    <p>Si todavía querés tus bonos, podés hacer una compra nueva:</p>
+
+    {% include 'emails/partials/btn.html' with label='Comprar bonos' href='/' %}
+
+    <p>Cualquier duda, escribinos a <a href="mailto:bonos@fuegoaustral.org">bonos@fuegoaustral.org</a>.</p>
+{% endblock %}
