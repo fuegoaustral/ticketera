@@ -6,10 +6,14 @@ import urllib
 
 import mercadopago
 from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 
 from tickets.models import Order, OrderTicket
+
+PAYMENT_ACTIONS = ('payment.created', 'payment.updated')
 
 
 @csrf_exempt
@@ -24,8 +28,10 @@ def mercadopago_webhook(request):
             logging.info("Webhook payload:")
             logging.info(payload)
 
-            if payload['action'] == 'payment.created':
-                handle_payment_created(payload)
+            # Cash coupons (Pago Fácil, Rapipago) and payments under review are created as
+            # pending and approved later, which MercadoPago reports as payment.updated.
+            if payload.get('action') in PAYMENT_ACTIONS:
+                handle_payment_notification(payload)
 
             return JsonResponse({"status": "success"}, status=200)
 
@@ -89,7 +95,7 @@ def verify_hmac(data_id, x_request_id, ts, hash_value):
     return sha == hash_value
 
 
-def handle_payment_created(payload):
+def handle_payment_notification(payload):
     try:
         sdk = mercadopago.SDK(settings.MERCADOPAGO['ACCESS_TOKEN'])
         payment = sdk.payment().get(payload['data']['id'])['response']
@@ -103,25 +109,31 @@ def handle_payment_created(payload):
         raise e
 
     except Exception as e:
-        logging.error(f"Error handling payment creation: {str(e)}")
+        logging.error(f"Error handling payment notification: {str(e)}")
         raise e
 
 
 def order_approved(payment):
     try:
-        order = Order.objects.get(key=payment['external_reference'])
-        if order.status != Order.OrderStatus.PENDING:
-            logging.info(f"Order {order.key} already confirmed")
-            return
+        # payment.created and payment.updated for one card payment arrive together, and the
+        # payment check cron races both: lock the row so the tickets are minted only once.
+        with transaction.atomic():
+            order = Order.objects.select_for_update().filter(key=payment['external_reference']).first()
+            if order is None:
+                # Payments from other flows (sede, caja) share the account; not ours to confirm.
+                logging.info(f"No order for external_reference {payment['external_reference']}")
+                return
+            if order.status != Order.OrderStatus.PENDING:
+                logging.info(f"Order {order.key} already confirmed")
+                return
 
-        order.status = Order.OrderStatus.PROCESSING
-        order.processor_callback = payment
-        order.net_received_amount = payment.get('transaction_details', {}).get('net_received_amount')
-        order.save()
+            order.status = Order.OrderStatus.PROCESSING
+            order.processor_callback = payment
+            order.net_received_amount = payment.get('transaction_details', {}).get('net_received_amount')
+            order.save()
 
-    except Order.DoesNotExist as e:
-        logging.error(f"Order not found: {str(e)}")
-        raise e
+    except ValidationError:
+        logging.info(f"Ignoring non-order external_reference {payment['external_reference']}")
 
     except AttributeError as e:
         logging.error(f"Attribute error in processing order: {str(e)}")

@@ -2,6 +2,7 @@ import logging
 import os
 import requests
 from django.conf import settings
+from django.db import transaction
 from events.models import Event
 from tickets.models import Order
 
@@ -121,25 +122,27 @@ def check_pending_payments(event, context):
                 if payment_approved:
                     # Update order status to PROCESSING (this will trigger ticket emission)
                     try:
-                        order = Order.objects.get(id=order_id, key=order_key)
-                        
-                        if order.status != Order.OrderStatus.PENDING:
-                            logger.info(f"Order {order_key} is no longer PENDING (current status: {order.status}). Skipping update.")
-                            continue
-                        
-                        logger.info(f"Updating order {order_key} status from PENDING to PROCESSING")
-                        order.status = Order.OrderStatus.PROCESSING
-                        # Store the merchant order data (includes payment info)
-                        order.processor_callback = data
-                        # Try to get net_received_amount from the approved payment
-                        if approved_payment:
-                            transaction_details = approved_payment.get('transaction_details', {})
-                            net_received = transaction_details.get('net_received_amount')
-                            if net_received:
-                                order.net_received_amount = net_received
-                                logger.info(f"Set net_received_amount to {net_received} for order {order_key}")
-                        order.save()
-                        
+                        # Lock against the webhook confirming the same order at the same time.
+                        with transaction.atomic():
+                            order = Order.objects.select_for_update().get(id=order_id, key=order_key)
+
+                            if order.status != Order.OrderStatus.PENDING:
+                                logger.info(f"Order {order_key} is no longer PENDING (current status: {order.status}). Skipping update.")
+                                continue
+
+                            logger.info(f"Updating order {order_key} status from PENDING to PROCESSING")
+                            order.status = Order.OrderStatus.PROCESSING
+                            # Store the merchant order data (includes payment info)
+                            order.processor_callback = data
+                            # Try to get net_received_amount from the approved payment
+                            if approved_payment:
+                                transaction_details = approved_payment.get('transaction_details', {})
+                                net_received = transaction_details.get('net_received_amount')
+                                if net_received:
+                                    order.net_received_amount = net_received
+                                    logger.info(f"Set net_received_amount to {net_received} for order {order_key}")
+                            order.save()
+
                         logger.info(f"Successfully updated order {order_key} to PROCESSING status")
                         approved_count += 1
                         
