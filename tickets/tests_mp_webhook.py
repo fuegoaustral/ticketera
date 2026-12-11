@@ -8,7 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from events.models import Event
-from tickets.models import Order
+from tickets.models import MessageIdempotency, Order, TicketType
 from tickets.payment_check_cron import check_pending_payments
 
 
@@ -78,6 +78,21 @@ class MercadoPagoWebhookTest(TestCase):
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn('venció', mail.outbox[0].subject)
         mint.assert_not_called()
+
+    def expired_mail_body(self):
+        self.notify('payment.updated', 'cancelled', status_detail='expired', expires_in=-timedelta(minutes=5))
+        message = mail.outbox[-1]
+        return message.alternatives[0][0] if getattr(message, 'alternatives', None) else message.body
+
+    def test_expired_mail_offers_new_purchase_only_while_tickets_are_on_sale(self, mint, _hmac):
+        self.assertNotIn('Comprar bonos', self.expired_mail_body())  # event not active, nothing on sale
+
+        Event.objects.filter(pk=self.event.pk).update(active=True)
+        TicketType.objects.create(event=self.event, name='General', price=280000, ticket_count=50)
+        self.order.status = Order.OrderStatus.PENDING
+        self.order.save()
+        MessageIdempotency.objects.all().delete()
+        self.assertIn('Comprar bonos', self.expired_mail_body())
 
     def test_old_expiration_cancels_without_mail(self, mint, _hmac):
         self.notify('payment.updated', 'cancelled', status_detail='expired', expires_in=-timedelta(days=20))
