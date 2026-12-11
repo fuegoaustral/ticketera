@@ -2,8 +2,10 @@ import logging
 import os
 import requests
 from django.conf import settings
+from django.db import transaction
 from events.models import Event
 from tickets.models import Order
+from tickets.mp_coupons import PAYABLE_STATUSES, coupon_expired, is_expired_coupon, refund_payment_on_cancelled_order
 
 logger = logging.getLogger(__name__)
 
@@ -32,8 +34,9 @@ def check_pending_payments(event, context):
         logger.info(f"Found {active_events.count()} active event(s)")
         
         # Get pending orders for all active events
+        # Cancelled orders too: money that comes in for one is refunded.
         pending_orders = Order.objects.filter(
-            status=Order.OrderStatus.PENDING,
+            status__in=PAYABLE_STATUSES,
             event__in=active_events
         ).values('id', 'key', 'event_id')
         
@@ -97,9 +100,8 @@ def check_pending_payments(event, context):
                     logger.info(f"No elements found in MercadoPago response for order {order_key}")
                     continue
                 
-                # Get the first merchant order
-                merchant_order = elements[0]
-                payments = merchant_order.get('payments', [])
+                # Every merchant order of this order: a retry or a coupon may open another one.
+                payments = [payment for merchant_order in elements for payment in merchant_order.get('payments', [])]
                 
                 if not payments:
                     logger.info(f"No payments found in merchant order for order {order_key}")
@@ -121,25 +123,30 @@ def check_pending_payments(event, context):
                 if payment_approved:
                     # Update order status to PROCESSING (this will trigger ticket emission)
                     try:
-                        order = Order.objects.get(id=order_id, key=order_key)
-                        
-                        if order.status != Order.OrderStatus.PENDING:
-                            logger.info(f"Order {order_key} is no longer PENDING (current status: {order.status}). Skipping update.")
-                            continue
-                        
-                        logger.info(f"Updating order {order_key} status from PENDING to PROCESSING")
-                        order.status = Order.OrderStatus.PROCESSING
-                        # Store the merchant order data (includes payment info)
-                        order.processor_callback = data
-                        # Try to get net_received_amount from the approved payment
-                        if approved_payment:
-                            transaction_details = approved_payment.get('transaction_details', {})
-                            net_received = transaction_details.get('net_received_amount')
-                            if net_received:
-                                order.net_received_amount = net_received
-                                logger.info(f"Set net_received_amount to {net_received} for order {order_key}")
-                        order.save()
-                        
+                        # Lock against the webhook confirming the same order at the same time.
+                        with transaction.atomic():
+                            order = Order.objects.select_for_update().get(id=order_id, key=order_key)
+
+                            if order.status not in PAYABLE_STATUSES:
+                                logger.info(f"Order {order_key} is no longer PENDING (current status: {order.status}). Skipping update.")
+                                continue
+                            if order.status == Order.OrderStatus.CANCELLED:
+                                refund_payment_on_cancelled_order(order, approved_payment)
+                                continue
+
+                            logger.info(f"Updating order {order_key} status from PENDING to PROCESSING")
+                            order.status = Order.OrderStatus.PROCESSING
+                            # Store the merchant order data (includes payment info)
+                            order.processor_callback = data
+                            # Try to get net_received_amount from the approved payment
+                            if approved_payment:
+                                transaction_details = approved_payment.get('transaction_details', {})
+                                net_received = transaction_details.get('net_received_amount')
+                                if net_received:
+                                    order.net_received_amount = net_received
+                                    logger.info(f"Set net_received_amount to {net_received} for order {order_key}")
+                            order.save()
+
                         logger.info(f"Successfully updated order {order_key} to PROCESSING status")
                         approved_count += 1
                         
@@ -151,6 +158,7 @@ def check_pending_payments(event, context):
                         error_count += 1
                 else:
                     logger.info(f"Payment not approved yet for order {order_key}")
+                    cancel_if_coupon_expired(order_id, payments, access_token)
                     
             except requests.exceptions.RequestException as e:
                 logger.error(f"Network error checking order {order_key}: {str(e)}", exc_info=True)
@@ -170,3 +178,24 @@ def check_pending_payments(event, context):
         logger.error(f"Fatal error in payment check cron job: {str(e)}", exc_info=True)
         raise
 
+
+
+def cancel_if_coupon_expired(order_id, payments, access_token):
+    """Backstop for the webhook, and cleanup of orders whose coupon expired before it handled
+    expirations (those cancel without a mail: see EXPIRED_MAIL_WINDOW)."""
+    if not any(p.get('status_detail') == 'expired' for p in payments):
+        return
+    try:
+        import mercadopago
+        sdk = mercadopago.SDK(access_token)
+        order = Order.objects.get(id=order_id)
+        if order.status != Order.OrderStatus.PENDING:
+            return
+        for summary in payments:
+            if summary.get('status_detail') != 'expired':
+                continue
+            payment = sdk.payment().get(summary['id'])['response']
+            if is_expired_coupon(payment) and coupon_expired(order, payment, payments):
+                return
+    except Exception as e:
+        logger.error(f"Error checking expired coupon for order {order_id}: {str(e)}", exc_info=True)

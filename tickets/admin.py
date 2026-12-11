@@ -805,6 +805,7 @@ class OrderAdmin(ExportActionMixin, ExportMixin, admin.ModelAdmin):
             Order.OrderStatus.PROCESSING: '#1565c0',
             Order.OrderStatus.ERROR: '#c62828',
             Order.OrderStatus.REFUNDED: '#6a1b9a',
+            Order.OrderStatus.CANCELLED: '#616161',
         }
         return format_html(
             '<span style="color: {}; font-weight: bold">{}</span>',
