@@ -159,6 +159,8 @@ class Order(BaseModel):
         CONFIRMED = 'CONFIRMED', 'Confirmada'
         ERROR = 'ERROR', 'Error'
         REFUNDED = 'REFUNDED', 'Reembolsada'
+        # Unpaid and closed: e.g. its Pago Fácil / Rapipago coupon expired.
+        CANCELLED = 'CANCELLED', 'Cancelada'
 
     class OrderType(models.TextChoices):
         INTERNATIONAL_TRANSFER = 'INTERNATIONAL_TRANSFER', 'Transferencia Internacional'

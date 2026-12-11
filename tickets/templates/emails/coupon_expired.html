@@ -1,0 +1,19 @@
+{% extends 'emails/base.html' %}
+{% block subject %}Tu cupón de {{ method }} para {{ event.name|safe }} venció{% endblock %}
+{% block title %}
+    TU CUPÓN VENCIÓ
+{% endblock %}
+{% block content %}
+    <p>
+        El cupón de <b>{{ method }}</b> de tu orden <b>#{{ order.id }}</b> para <b>{{ event.name|safe }}</b>
+        venció{% if expiration %} el <b>{{ expiration|date:"j/m" }}</b>{% endif %} sin que se registrara el pago,
+        así que la orden quedó <b>cancelada</b>. No se te cobró nada.
+    </p>
+
+    <p>Si todavía querés tus bonos, podés hacer una compra nueva:</p>
+
+    {% include 'emails/partials/btn.html' with label='Comprar bonos' href='/' %}
+
+    <p>Si pagaste el cupón y te llegó este mail, escribinos con el comprobante a
+        <a href="mailto:bonos@fuegoaustral.org">bonos@fuegoaustral.org</a> y lo revisamos.</p>
+{% endblock %}

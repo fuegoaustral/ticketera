@@ -6,12 +6,12 @@ import urllib
 
 import mercadopago
 from django.conf import settings
-from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 
 from tickets.models import Order, OrderTicket
+from tickets.mp_coupons import CONFIRMABLE_STATUSES, coupon_expired, coupon_issued, find_order, is_coupon, is_expired_coupon
 
 PAYMENT_ACTIONS = ('payment.created', 'payment.updated')
 
@@ -101,8 +101,19 @@ def handle_payment_notification(payload):
         payment = sdk.payment().get(payload['data']['id'])['response']
         logging.info(payment)
 
+        order = find_order(payment.get('external_reference'))
+        if order is None:
+            # Payments from other flows (sede, caja) share the account; not ours to handle.
+            logging.info(f"No order for external_reference {payment.get('external_reference')}")
+            return
+
         if payment['status'] == 'approved':
-            order_approved(payment)
+            order_approved(order, payment)
+        elif is_coupon(payment) and payment['status'] == 'pending':
+            coupon_issued(order, payment)
+        elif is_expired_coupon(payment):
+            others = sdk.payment().search({'external_reference': str(order.key)})['response'].get('results', [])
+            coupon_expired(order, payment, others)
 
     except KeyError as e:
         logging.error(f"Missing key in payload: {str(e)}")
@@ -113,32 +124,16 @@ def handle_payment_notification(payload):
         raise e
 
 
-def order_approved(payment):
-    try:
-        # payment.created and payment.updated for one card payment arrive together, and the
-        # payment check cron races both: lock the row so the tickets are minted only once.
-        with transaction.atomic():
-            order = Order.objects.select_for_update().filter(key=payment['external_reference']).first()
-            if order is None:
-                # Payments from other flows (sede, caja) share the account; not ours to confirm.
-                logging.info(f"No order for external_reference {payment['external_reference']}")
-                return
-            if order.status != Order.OrderStatus.PENDING:
-                logging.info(f"Order {order.key} already confirmed")
-                return
+def order_approved(order, payment):
+    # payment.created and payment.updated for one card payment arrive together, and the
+    # payment check cron races both: lock the row so the tickets are minted only once.
+    with transaction.atomic():
+        order = Order.objects.select_for_update().get(pk=order.pk)
+        if order.status not in CONFIRMABLE_STATUSES:
+            logging.info(f"Order {order.key} already confirmed")
+            return
 
-            order.status = Order.OrderStatus.PROCESSING
-            order.processor_callback = payment
-            order.net_received_amount = payment.get('transaction_details', {}).get('net_received_amount')
-            order.save()
-
-    except ValidationError:
-        logging.info(f"Ignoring non-order external_reference {payment['external_reference']}")
-
-    except AttributeError as e:
-        logging.error(f"Attribute error in processing order: {str(e)}")
-        raise e
-
-    except Exception as e:
-        logging.error(f"Error processing order: {str(e)}")
-        raise e
+        order.status = Order.OrderStatus.PROCESSING
+        order.processor_callback = payment
+        order.net_received_amount = payment.get('transaction_details', {}).get('net_received_amount')
+        order.save()

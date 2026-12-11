@@ -1,0 +1,35 @@
+{% extends 'emails/base.html' %}
+{% block subject %}Tu cupón de {{ method }} para {{ event.name|safe }}{% endblock %}
+{% block title %}
+    TU CUPÓN DE PAGO
+{% endblock %}
+{% block content %}
+    <p>
+        Generaste un cupón de <b>{{ method }}</b> por <b>${{ amount|floatformat:"0g" }}</b> para tu orden
+        <b>#{{ order.id }}</b> de <b>{{ event.name|safe }}</b>.
+    </p>
+
+    {% if expiration %}
+        <p>Tenés tiempo de pagarlo hasta el <b>{{ expiration|date:"l j \d\e F, H:i" }} h</b>.
+            Si no lo pagás para esa fecha, el cupón vence y la orden se cancela.</p>
+    {% endif %}
+
+    {% if coupon_url %}
+        <table role="presentation" border="0" cellpadding="0" cellspacing="0" class="btn btn-primary">
+            <tbody><tr><td align="left">
+                <table role="presentation" border="0" cellpadding="0" cellspacing="0">
+                    <tbody><tr><td><a href="{{ coupon_url }}" target="_blank">Ver e imprimir el cupón</a></td></tr></tbody>
+                </table>
+            </td></tr></tbody>
+        </table>
+    {% endif %}
+
+    {% if barcode %}
+        <p>Código de pago: <b>{{ barcode }}</b></p>
+    {% endif %}
+
+    <p>Tus bonos se emiten cuando se acredita el pago, y te llega otro mail confirmando la orden.</p>
+
+    <p>Cualquier problema que tengas, escribinos a: <a href="mailto:bonos@fuegoaustral.org">bonos@fuegoaustral.org</a>,
+        o por el chat en la web.</p>
+{% endblock %}
