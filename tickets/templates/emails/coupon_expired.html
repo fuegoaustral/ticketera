@@ -10,9 +10,11 @@
         así que la orden quedó <b>cancelada</b>. No se te cobró nada.
     </p>
 
-    <p>Si todavía querés tus bonos, podés hacer una compra nueva:</p>
+    {% if can_buy_again %}
+        <p>Si todavía querés tus bonos, podés hacer una compra nueva:</p>
 
-    {% include 'emails/partials/btn.html' with label='Comprar bonos' href='/' %}
+        {% include 'emails/partials/btn.html' with label='Comprar bonos' href='/' %}
+    {% endif %}
 
     <p>Si pagaste el cupón y te llegó este mail, escribinos con el comprobante a
         <a href="mailto:bonos@fuegoaustral.org">bonos@fuegoaustral.org</a> y lo revisamos.</p>

@@ -11,7 +11,7 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
-from tickets.models import MessageIdempotency, Order
+from tickets.models import MessageIdempotency, Order, TicketType
 from utils.email import send_mail
 
 logger = logging.getLogger(__name__)
@@ -49,6 +49,14 @@ def is_expired_coupon(payment):
 def _expiration(payment):
     value = payment.get('date_of_expiration')
     return parse_datetime(value) if value else None
+
+
+def event_has_tickets_on_sale(event):
+    """Whether the buyer could buy again right now: the same ticket types the checkout offers."""
+    if event is None or not event.active or (event.tickets_remaining() or 0) <= 0:
+        return False
+    return (TicketType.objects.get_available_ticket_types_for_current_events()
+            .filter(event=event, do_not_show_in_checkout=False).exists())
 
 
 def _send_once(key, order, **mail_kwargs):
@@ -108,6 +116,7 @@ def coupon_expired(order, payment, other_payments):
                 'event': order.event,
                 'method': PAYMENT_METHOD_NAMES.get(payment.get('payment_method_id'), 'efectivo'),
                 'expiration': expiration,
+                'can_buy_again': event_has_tickets_on_sale(order.event),
             },
         )
     return True
@@ -125,5 +134,6 @@ def refund_payment_on_cancelled_order(order, payment):
     _send_once(
         f"mp-cancelled-order-refund:{payment_id}", order,
         template_name='cancelled_order_refunded',
-        context={'order': order, 'event': order.event, 'amount': amount},
+        context={'order': order, 'event': order.event, 'amount': amount,
+                 'can_buy_again': event_has_tickets_on_sale(order.event)},
     )
